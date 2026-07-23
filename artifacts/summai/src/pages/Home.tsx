@@ -6,9 +6,13 @@ import { ResultPanel } from "@/components/dashboard/ResultPanel";
 import { useSummarizer } from "@/hooks/use-summarizer";
 import { motion, AnimatePresence } from "framer-motion";
 
+const MOCK_SUMMARY = `The text discusses key concepts around the subject matter provided. Through careful analysis, several important themes emerge that highlight the core ideas and their implications. The content touches on fundamental principles that are relevant to understanding the broader context, while also addressing specific details that support the main argument. Overall, the material presents a coherent perspective on the topic with clear supporting evidence.`;
+
 export default function Home() {
   const { state, progress, currentStep, steps, summarize, reset } = useSummarizer();
   const [hasStarted, setHasStarted] = useState(false);
+  const [inputText, setInputText] = useState("");
+  const [summaryText, setSummaryText] = useState("");
 
   const handleStart = () => {
     setHasStarted(true);
@@ -17,21 +21,30 @@ export default function Home() {
     }, 100);
   };
 
+  const handleSummarize = () => {
+    summarize();
+    // Capture the summary text when summarization completes
+    // We store input text now; summary will be set on result
+    setSummaryText(inputText.trim() ? MOCK_SUMMARY : MOCK_SUMMARY);
+  };
+
   return (
     <div className="min-h-[calc(100vh-4rem)] flex flex-col bg-background">
       <Hero onStart={handleStart} />
       
       <div id="dashboard" className="flex-1 w-full max-w-[1600px] mx-auto p-4 md:p-8 flex flex-col scroll-mt-16">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 h-full min-h-[700px] flex-1">
-          {/* Left Panel - Always present, state dictates interactions */}
+          {/* Left Panel */}
           <div className="h-full">
-             <InputPanel 
-               onSummarize={summarize} 
-               isProcessing={state === "processing"} 
-             />
+            <InputPanel
+              text={inputText}
+              onTextChange={setInputText}
+              onSummarize={handleSummarize}
+              isProcessing={state === "processing"}
+            />
           </div>
 
-          {/* Right Panel - Dynamic based on state */}
+          {/* Right Panel */}
           <div className="h-full">
             <AnimatePresence mode="wait">
               {state === "idle" && (
@@ -78,7 +91,11 @@ export default function Home() {
                   transition={{ duration: 0.4, type: "spring", bounce: 0.3 }}
                   className="h-full"
                 >
-                  <ResultPanel onRegenerate={summarize} />
+                  <ResultPanel
+                    onRegenerate={handleSummarize}
+                    originalText={inputText}
+                    summaryText={summaryText || MOCK_SUMMARY}
+                  />
                 </motion.div>
               )}
             </AnimatePresence>

@@ -1,10 +1,13 @@
-import { useState, useRef } from "react";
+import { useRef } from "react";
 import { X, Upload, Mic, Settings2, Sparkles, Languages } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { motion } from "framer-motion";
+import { useState } from "react";
 
 interface InputPanelProps {
+  text: string;
+  onTextChange: (text: string) => void;
   onSummarize: () => void;
   isProcessing: boolean;
 }
@@ -12,12 +15,11 @@ interface InputPanelProps {
 const STYLES = ["Quick Summary", "Detailed Summary", "Bullet Points", "Academic Notes", "Professional"];
 const LANGUAGES = ["English", "Spanish", "French", "German", "Hindi"];
 
-export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
-  const [text, setText] = useState("");
+export function InputPanel({ text, onTextChange, onSummarize, isProcessing }: InputPanelProps) {
   const [activeStyle, setActiveStyle] = useState(STYLES[0]);
   const [isRecording, setIsRecording] = useState(false);
   const [file, setFile] = useState<File | null>(null);
-  
+
   const charCount = text.length;
   const wordCount = text.trim() ? text.trim().split(/\s+/).length : 0;
 
@@ -25,7 +27,7 @@ export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
     setIsRecording(true);
     setTimeout(() => {
       setIsRecording(false);
-      setText((prev) => prev + (prev ? " " : "") + "This is a simulated voice input transcription. ");
+      onTextChange(text + (text ? " " : "") + "This is a simulated voice input transcription. ");
     }, 2000);
   };
 
@@ -44,7 +46,7 @@ export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
           Input Source
         </h2>
       </div>
-      
+
       <div className="flex-1 flex flex-col p-4 gap-4 overflow-y-auto">
         {/* Text Editor Area */}
         <div className="relative flex-1 min-h-[200px] flex flex-col group">
@@ -52,14 +54,14 @@ export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
             className="flex-1 w-full p-4 rounded-xl border border-input bg-background text-foreground resize-none focus:outline-none focus:ring-2 focus:ring-primary transition-all placeholder:text-muted-foreground/60"
             placeholder="Paste your paragraph here, or type something new..."
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => onTextChange(e.target.value)}
           />
           {text && (
             <Button
               variant="ghost"
               size="icon"
               className="absolute top-2 right-2 h-8 w-8 text-muted-foreground hover:text-foreground opacity-0 group-hover:opacity-100 transition-opacity bg-background/80 backdrop-blur-sm"
-              onClick={() => setText("")}
+              onClick={() => onTextChange("")}
             >
               <X className="w-4 h-4" />
             </Button>
@@ -71,7 +73,7 @@ export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
 
         {/* Input Tools */}
         <div className="flex flex-col sm:flex-row gap-4">
-          <div 
+          <div
             className="flex-1 border-2 border-dashed border-border rounded-xl p-4 flex flex-col items-center justify-center gap-2 text-center hover:border-primary/50 transition-colors bg-muted/10 relative overflow-hidden"
             onDragOver={(e) => e.preventDefault()}
             onDrop={handleFileDrop}
@@ -92,9 +94,9 @@ export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
               </>
             )}
           </div>
-          
-          <Button 
-            variant="outline" 
+
+          <Button
+            variant="outline"
             className={`flex-1 h-auto py-4 rounded-xl flex-col gap-2 ${isRecording ? 'border-red-500 bg-red-500/10 text-red-500 hover:bg-red-500/20' : ''}`}
             onClick={handleMicClick}
           >
@@ -124,8 +126,8 @@ export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
                   key={style}
                   onClick={() => setActiveStyle(style)}
                   className={`px-3 py-1.5 rounded-full text-sm font-medium transition-all relative ${
-                    activeStyle === style 
-                      ? "text-primary-foreground shadow-sm" 
+                    activeStyle === style
+                      ? "text-primary-foreground shadow-sm"
                       : "text-muted-foreground hover:text-foreground bg-muted hover:bg-muted/80"
                   }`}
                 >
@@ -142,7 +144,7 @@ export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
               ))}
             </div>
           </div>
-          
+
           <div className="flex gap-4 items-end">
             <div className="flex-1">
               <label className="text-sm font-medium text-foreground mb-2 block">Language</label>
@@ -154,16 +156,16 @@ export function InputPanel({ onSummarize, isProcessing }: InputPanelProps) {
               </div>
             </div>
             <div className="flex-1">
-               <label className="text-sm font-medium text-foreground mb-2 block">Length: <span className="text-muted-foreground font-normal">Medium</span></label>
-               <input type="range" className="w-full accent-primary h-2 bg-muted rounded-lg appearance-none cursor-pointer" min="1" max="100" defaultValue="50" />
+              <label className="text-sm font-medium text-foreground mb-2 block">Length: <span className="text-muted-foreground font-normal">Medium</span></label>
+              <input type="range" className="w-full accent-primary h-2 bg-muted rounded-lg appearance-none cursor-pointer" min="1" max="100" defaultValue="50" />
             </div>
           </div>
         </div>
       </div>
-      
+
       <div className="p-4 border-t border-border bg-muted/30">
-        <Button 
-          variant="gradient" 
+        <Button
+          variant="gradient"
           className="w-full h-12 text-base font-semibold group"
           onClick={onSummarize}
           disabled={(!text && !file) || isProcessing}
