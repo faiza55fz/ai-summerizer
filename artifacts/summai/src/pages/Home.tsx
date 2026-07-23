@@ -6,13 +6,10 @@ import { ResultPanel } from "@/components/dashboard/ResultPanel";
 import { useSummarizer } from "@/hooks/use-summarizer";
 import { motion, AnimatePresence } from "framer-motion";
 
-const MOCK_SUMMARY = `The text discusses key concepts around the subject matter provided. Through careful analysis, several important themes emerge that highlight the core ideas and their implications. The content touches on fundamental principles that are relevant to understanding the broader context, while also addressing specific details that support the main argument. Overall, the material presents a coherent perspective on the topic with clear supporting evidence.`;
-
 export default function Home() {
-  const { state, progress, currentStep, steps, summarize, reset } = useSummarizer();
+  const { state, progress, currentStep, steps, summarize, reset, summaryText, error } = useSummarizer();
   const [hasStarted, setHasStarted] = useState(false);
   const [inputText, setInputText] = useState("");
-  const [summaryText, setSummaryText] = useState("");
 
   const handleStart = () => {
     setHasStarted(true);
@@ -22,10 +19,7 @@ export default function Home() {
   };
 
   const handleSummarize = () => {
-    summarize();
-    // Capture the summary text when summarization completes
-    // We store input text now; summary will be set on result
-    setSummaryText(inputText.trim() ? MOCK_SUMMARY : MOCK_SUMMARY);
+    summarize(inputText);
   };
 
   return (
@@ -57,6 +51,11 @@ export default function Home() {
                   className="h-full flex items-center justify-center border-2 border-dashed border-border rounded-2xl bg-muted/10"
                 >
                   <div className="text-center max-w-sm px-4">
+                    {error && (
+                      <div className="mb-4 text-sm text-red-500 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-800 rounded-lg px-4 py-2">
+                        {error}
+                      </div>
+                    )}
                     <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
                       <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-primary">
                         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
@@ -94,7 +93,7 @@ export default function Home() {
                   <ResultPanel
                     onRegenerate={handleSummarize}
                     originalText={inputText}
-                    summaryText={summaryText || MOCK_SUMMARY}
+                    summaryText={summaryText}
                   />
                 </motion.div>
               )}
