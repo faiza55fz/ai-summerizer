@@ -1,0 +1,27 @@
+kind = "web"
+previewPath = "/"
+title = "SummAI - AI Paragraph Summarizer"
+version = "1.0.0"
+id = "artifacts/summai"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 20638
+
+[services.development]
+run = "pnpm --filter @workspace/summai run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/summai", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/summai/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "20638"
+BASE_PATH = "/"
