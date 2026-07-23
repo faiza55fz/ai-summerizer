@@ -5,7 +5,7 @@ import { logger } from "../lib/logger";
 const router: IRouter = Router();
 
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: process.env.OPENAI_API_KE,
 });
 
 interface ChatMessage {

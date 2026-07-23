@@ -4,7 +4,7 @@ import OpenAI from "openai";
 const router: IRouter = Router();
 
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: process.env.OPENAI_API_KE,
 });
 
 router.post("/summarize", async (req, res) => {
