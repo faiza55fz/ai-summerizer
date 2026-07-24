@@ -4,10 +4,12 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
 import { useAIMode } from "@/hooks/use-ai-mode";
+import { useSettings, type SummaryStyle, type SummaryLanguage } from "@/hooks/use-settings";
 
 export default function Settings() {
   const { theme, setTheme } = useTheme();
   const { mode, setMode } = useAIMode();
+  const { summaryStyle, setSummaryStyle, language, setLanguage } = useSettings();
   const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
@@ -150,8 +152,12 @@ export default function Settings() {
 
             <div className="grid sm:grid-cols-2 gap-6 pt-2 border-t border-border">
               <div className="space-y-2">
-                <label className="text-sm font-medium">Default Summary Style</label>
-                <select className="w-full bg-background border border-input rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary text-foreground">
+                <label className="text-sm font-medium">Summary Length / Style</label>
+                <select
+                  value={summaryStyle}
+                  onChange={e => setSummaryStyle(e.target.value as SummaryStyle)}
+                  className="w-full bg-background border border-input rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
+                >
                   <option>Detailed Summary</option>
                   <option>Quick Summary</option>
                   <option>Bullet Points</option>
@@ -159,8 +165,12 @@ export default function Settings() {
                 </select>
               </div>
               <div className="space-y-2">
-                <label className="text-sm font-medium">Default Language</label>
-                <select className="w-full bg-background border border-input rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary text-foreground">
+                <label className="text-sm font-medium">Output Language</label>
+                <select
+                  value={language}
+                  onChange={e => setLanguage(e.target.value as SummaryLanguage)}
+                  className="w-full bg-background border border-input rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary text-foreground"
+                >
                   <option>English</option>
                   <option>Spanish</option>
                   <option>French</option>

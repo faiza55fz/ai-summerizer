@@ -1,11 +1,20 @@
 import { useState, useCallback, useRef } from "react";
 import { demoSummarize } from "@/lib/demoSummarizer";
+import type { SummaryStyle, SummaryLanguage } from "@/hooks/use-settings";
 
 export type SummaryState = "idle" | "processing" | "result";
 
 const STEP_THRESHOLDS = [20, 45, 70];
 
-export function useSummarizer(mode: "demo" | "real" = "demo") {
+interface SummarizerOptions {
+  mode?: "demo" | "real";
+  style?: SummaryStyle;
+  language?: SummaryLanguage;
+}
+
+export function useSummarizer(options: SummarizerOptions = {}) {
+  const { mode = "demo", style = "Detailed Summary", language = "English" } = options;
+
   const [state, setState] = useState<SummaryState>("idle");
   const [progress, setProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState(0);
@@ -30,11 +39,10 @@ export function useSummarizer(mode: "demo" | "real" = "demo") {
     setSummaryText("");
     setError(null);
 
-    // Animate progress bar
     let currentProgress = 0;
-    const targetProgress = mode === "demo" ? 95 : 85;
+    const targetProgress = 90;
     intervalRef.current = setInterval(() => {
-      currentProgress += mode === "demo" ? 4 : 2;
+      currentProgress += 3;
       const capped = Math.min(currentProgress, targetProgress);
       setProgress(capped);
       if (capped >= STEP_THRESHOLDS[0]) setCurrentStep(1);
@@ -46,15 +54,28 @@ export function useSummarizer(mode: "demo" | "real" = "demo") {
       let summary: string;
 
       if (mode === "demo") {
-        // Run entirely in the browser — no API call
-        await new Promise(r => setTimeout(r, 1200)); // realistic feel
-        summary = demoSummarize(text);
+        // Build summary client-side
+        await new Promise(r => setTimeout(r, 1000));
+        summary = demoSummarize(text, style);
+
+        // Translate via backend if a non-English language is selected
+        if (language !== "English") {
+          const res = await fetch("/api/translate", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text: summary, language }),
+          });
+          if (res.ok) {
+            const data = await res.json() as { translated: string };
+            summary = data.translated;
+          }
+        }
       } else {
-        // Real AI mode: call backend (requires valid OpenAI key)
+        // Real AI mode: call backend
         const response = await fetch("/api/summarize", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ text }),
+          body: JSON.stringify({ text, style, language }),
         });
         if (!response.ok) {
           const data = await response.json().catch(() => ({})) as { error?: string };
@@ -74,7 +95,7 @@ export function useSummarizer(mode: "demo" | "real" = "demo") {
       setError(err instanceof Error ? err.message : "Something went wrong");
       setState("idle");
     }
-  }, [mode]);
+  }, [mode, style, language]);
 
   const reset = useCallback(() => {
     if (intervalRef.current) clearInterval(intervalRef.current);

@@ -5,10 +5,13 @@ import { ProcessingState } from "@/components/dashboard/ProcessingState";
 import { ResultPanel } from "@/components/dashboard/ResultPanel";
 import { useSummarizer } from "@/hooks/use-summarizer";
 import { useAIMode } from "@/hooks/use-ai-mode";
+import { useSettings } from "@/hooks/use-settings";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function Home() {
-  const { state, progress, currentStep, steps, summarize, reset, summaryText, error } = useSummarizer();
+  const { mode } = useAIMode();
+  const { summaryStyle, language } = useSettings();
+  const { state, progress, currentStep, steps, summarize, reset, summaryText, error } = useSummarizer({ mode, style: summaryStyle, language });
   const [hasStarted, setHasStarted] = useState(false);
   const [inputText, setInputText] = useState("");
 
@@ -95,6 +98,7 @@ export default function Home() {
                     onRegenerate={handleSummarize}
                     originalText={inputText}
                     summaryText={summaryText}
+                    mode={mode}
                   />
                 </motion.div>
               )}

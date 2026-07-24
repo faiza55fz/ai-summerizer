@@ -34,8 +34,10 @@ function wordFrequency(text: string): Record<string, number> {
   return freq;
 }
 
+export type SummaryStyle = "Detailed Summary" | "Quick Summary" | "Bullet Points" | "Academic Notes";
+
 /** Extractive summarization: scores sentences by keyword frequency + position. */
-export function demoSummarize(text: string): string {
+export function demoSummarize(text: string, style: SummaryStyle = "Detailed Summary"): string {
   const cleaned = text.replace(/\s+/g, ' ').trim();
   if (!cleaned) return '';
 
@@ -65,12 +67,35 @@ export function demoSummarize(text: string): string {
     return { sentence, score: score * boost * lenBoost, index };
   });
 
-  const targetCount = Math.min(4, Math.max(2, Math.ceil(sentences.length * 0.35)));
+  // Target sentence count based on style
+  const targetCount = (() => {
+    if (style === "Quick Summary") return Math.min(2, sentences.length);
+    if (style === "Bullet Points") return Math.min(5, Math.max(3, Math.ceil(sentences.length * 0.4)));
+    if (style === "Academic Notes") return Math.min(6, Math.max(3, Math.ceil(sentences.length * 0.45)));
+    return Math.min(4, Math.max(2, Math.ceil(sentences.length * 0.35))); // Detailed Summary
+  })();
+
   const selected = scored
     .sort((a, b) => b.score - a.score)
     .slice(0, targetCount)
     .sort((a, b) => a.index - b.index)
     .map(s => s.sentence);
+
+  // Format based on style
+  if (style === "Bullet Points") {
+    return selected.map(s => `• ${s}`).join("\n");
+  }
+
+  if (style === "Academic Notes") {
+    const intro = selected[0] ?? "";
+    const body = selected.slice(1, -1);
+    const conclusion = selected[selected.length - 1] ?? "";
+    const parts: string[] = [];
+    if (intro) parts.push(`Introduction: ${intro}`);
+    if (body.length > 0) parts.push(`Key Points:\n${body.map(s => `• ${s}`).join("\n")}`);
+    if (conclusion && conclusion !== intro) parts.push(`Conclusion: ${conclusion}`);
+    return parts.join("\n\n");
+  }
 
   return selected.join(' ');
 }
