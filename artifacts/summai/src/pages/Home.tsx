@@ -4,6 +4,7 @@ import { InputPanel } from "@/components/dashboard/InputPanel";
 import { ProcessingState } from "@/components/dashboard/ProcessingState";
 import { ResultPanel } from "@/components/dashboard/ResultPanel";
 import { useSummarizer } from "@/hooks/use-summarizer";
+import { useAIMode } from "@/hooks/use-ai-mode";
 import { motion, AnimatePresence } from "framer-motion";
 
 export default function Home() {

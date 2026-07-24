@@ -1,10 +1,10 @@
 import { useState, useRef, useEffect } from "react";
-import { Copy, Download, Share2, Sparkles, RefreshCw, FileText, BotMessageSquare, Send, Check } from "lucide-react";
+import { Copy, Download, Share2, Sparkles, RefreshCw, FileText, BotMessageSquare, Send, Check, Zap, Bot } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { motion, AnimatePresence } from "framer-motion";
-import { mockInsights } from "@/lib/mockData";
+import { demoChat, extractInsights } from "@/lib/demoSummarizer";
 
 interface ChatMessage {
   role: "user" | "assistant";
@@ -15,9 +15,10 @@ interface ResultPanelProps {
   onRegenerate: () => void;
   originalText: string;
   summaryText: string;
+  mode?: "demo" | "real";
 }
 
-export function ResultPanel({ onRegenerate, originalText, summaryText }: ResultPanelProps) {
+export function ResultPanel({ onRegenerate, originalText, summaryText, mode = "demo" }: ResultPanelProps) {
   const [activeTab, setActiveTab] = useState<"summary" | "original">("summary");
   const [copied, setCopied] = useState(false);
   const [chatInput, setChatInput] = useState("");
@@ -46,24 +47,28 @@ export function ResultPanel({ onRegenerate, originalText, summaryText }: ResultP
     setIsTyping(true);
 
     try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          message: text,
-          summaryText,
-          originalText,
-          history: chatMessages,
-        }),
-      });
+      let reply: string;
 
-      if (!response.ok) throw new Error("Request failed");
-      const data = await response.json() as { reply: string };
-      setChatMessages(prev => [...prev, { role: "assistant", content: data.reply }]);
+      if (mode === "demo") {
+        // Run entirely client-side — no network request
+        await new Promise(r => setTimeout(r, 600 + Math.random() * 400));
+        reply = demoChat(text, originalText, summaryText);
+      } else {
+        const response = await fetch("/api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message: text, summaryText, originalText, history: chatMessages }),
+        });
+        if (!response.ok) throw new Error("Request failed");
+        const data = await response.json() as { reply: string };
+        reply = data.reply;
+      }
+
+      setChatMessages(prev => [...prev, { role: "assistant", content: reply }]);
     } catch {
       setChatMessages(prev => [
         ...prev,
-        { role: "assistant", content: "Sorry, I couldn't connect to the AI. Please try again." },
+        { role: "assistant", content: "Sorry, I couldn't process that. Please try again." },
       ]);
     } finally {
       setIsTyping(false);
@@ -79,6 +84,8 @@ export function ResultPanel({ onRegenerate, originalText, summaryText }: ResultP
     hidden: { opacity: 0, y: 20 },
     show: { opacity: 1, y: 0 },
   };
+
+  const insights = extractInsights(originalText || summaryText);
 
   const originalWords = originalText.trim() ? originalText.trim().split(/\s+/).length : 1200;
   const summaryWords = summaryText.trim() ? summaryText.trim().split(/\s+/).length : 180;
@@ -108,7 +115,16 @@ export function ResultPanel({ onRegenerate, originalText, summaryText }: ResultP
           </button>
         </div>
 
-        <div className="flex gap-2 px-2">
+        <div className="flex items-center gap-2 px-2">
+          {/* Mode badge */}
+          <span className={`hidden sm:flex items-center gap-1 text-xs font-medium px-2 py-0.5 rounded-full border ${
+            mode === "demo"
+              ? "bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/30 dark:text-amber-400 dark:border-amber-800"
+              : "bg-green-50 text-green-700 border-green-200 dark:bg-green-950/30 dark:text-green-400 dark:border-green-800"
+          }`}>
+            {mode === "demo" ? <Zap className="w-3 h-3" /> : <Bot className="w-3 h-3" />}
+            {mode === "demo" ? "Demo" : "Real AI"}
+          </span>
           <Button variant="ghost" size="icon" onClick={handleCopy} title="Copy Summary">
             {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
           </Button>
@@ -193,15 +209,24 @@ export function ResultPanel({ onRegenerate, originalText, summaryText }: ResultP
                 <div className="space-y-4">
                   <h4 className="font-semibold text-sm text-muted-foreground uppercase tracking-wider">Key Insights</h4>
                   <div className="space-y-2">
-                    <Badge variant="soft" className="mb-2">{mockInsights.mainTopic}</Badge>
+                    <Badge variant="soft" className="mb-2">{insights.mainTopic}</Badge>
                     <ul className="space-y-2">
-                      {mockInsights.points.map((point, i) => (
+                      {insights.points.map((point, i) => (
                         <li key={i} className="flex gap-2 text-sm text-foreground/90">
                           <span className="text-primary">•</span>
                           <span>{point}</span>
                         </li>
                       ))}
                     </ul>
+                    {insights.keywords.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-2">
+                        {insights.keywords.map((kw) => (
+                          <span key={kw} className="px-2 py-0.5 rounded-full bg-primary/8 text-primary text-xs font-medium border border-primary/20">
+                            {kw}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 </div>
               </motion.div>
@@ -244,13 +269,16 @@ export function ResultPanel({ onRegenerate, originalText, summaryText }: ResultP
         <div className="flex items-center gap-2 mb-3 text-sm font-semibold text-foreground">
           <BotMessageSquare className="w-4 h-4 text-primary" />
           Chat with Summary
+          {mode === "demo" && (
+            <span className="ml-auto text-xs text-muted-foreground font-normal">Demo mode — answers from text</span>
+          )}
         </div>
 
         {chatMessages.length > 0 && (
           <div className="max-h-48 overflow-y-auto mb-4 space-y-3 pr-1">
             {chatMessages.map((msg, i) => (
               <div key={i} className={`flex ${msg.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div className={`text-sm px-3 py-2 rounded-2xl max-w-[85%] leading-relaxed ${
+                <div className={`text-sm px-3 py-2 rounded-2xl max-w-[85%] leading-relaxed whitespace-pre-line ${
                   msg.role === "user"
                     ? "bg-primary text-primary-foreground rounded-br-sm"
                     : "bg-muted border border-border text-foreground rounded-bl-sm"
@@ -274,7 +302,7 @@ export function ResultPanel({ onRegenerate, originalText, summaryText }: ResultP
 
         {chatMessages.length === 0 && (
           <div className="flex flex-wrap gap-2 mb-3">
-            {["What are the main ideas?", "Explain point 2", "Give examples"].map(chip => (
+            {["What are the main ideas?", "Give me key points", "Any examples?"].map(chip => (
               <button
                 key={chip}
                 onClick={() => handleChatSubmit(undefined, chip)}

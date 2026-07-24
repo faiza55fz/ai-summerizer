@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { Route, Switch, Router as WouterRouter } from 'wouter';
 import { ThemeProvider } from '@/hooks/use-theme';
+import { AIModeProvider } from '@/hooks/use-ai-mode';
 import { Navbar } from '@/components/layout/Navbar';
 import Home from '@/pages/Home';
 import History from '@/pages/History';
@@ -35,16 +36,18 @@ function Router() {
 function App() {
   return (
     <ThemeProvider defaultTheme="light" storageKey="summai-theme">
-      <QueryClientProvider client={queryClient}>
-        <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
-          <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
-            <Navbar />
-            <main className="flex-1 w-full">
-              <Router />
-            </main>
-          </div>
-        </WouterRouter>
-      </QueryClientProvider>
+      <AIModeProvider>
+        <QueryClientProvider client={queryClient}>
+          <WouterRouter base={import.meta.env.BASE_URL.replace(/\/$/, '')}>
+            <div className="min-h-screen bg-background text-foreground flex flex-col font-sans">
+              <Navbar />
+              <main className="flex-1 w-full">
+                <Router />
+              </main>
+            </div>
+          </WouterRouter>
+        </QueryClientProvider>
+      </AIModeProvider>
     </ThemeProvider>
   );
 }

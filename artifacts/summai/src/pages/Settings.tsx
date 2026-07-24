@@ -1,11 +1,13 @@
 import { useState } from "react";
-import { User, Palette, BrainCircuit, Bell, Save, ShieldCheck } from "lucide-react";
+import { User, Palette, BrainCircuit, Bell, Save, ShieldCheck, Zap, Bot } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { useTheme } from "@/hooks/use-theme";
+import { useAIMode } from "@/hooks/use-ai-mode";
 
 export default function Settings() {
   const { theme, setTheme } = useTheme();
+  const { mode, setMode } = useAIMode();
   const [saved, setSaved] = useState(false);
 
   const handleSave = () => {
@@ -64,7 +66,7 @@ export default function Settings() {
                 ].map((t) => (
                   <button
                     key={t.id}
-                    onClick={() => setTheme(t.id as any)}
+                    onClick={() => setTheme(t.id as "light" | "dark" | "system")}
                     className={`flex items-center gap-3 px-4 py-3 rounded-xl border-2 transition-all ${
                       theme === t.id 
                         ? "border-primary bg-primary/5 shadow-sm" 
@@ -92,7 +94,61 @@ export default function Settings() {
             <CardDescription>Configure default behaviors for the AI summarizer.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="grid sm:grid-cols-2 gap-6">
+
+            {/* AI Mode Toggle */}
+            <div className="space-y-3">
+              <label className="text-sm font-medium">Summarization Mode</label>
+              <div className="grid sm:grid-cols-2 gap-3">
+                <button
+                  onClick={() => setMode("demo")}
+                  className={`flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${
+                    mode === "demo"
+                      ? "border-amber-400 bg-amber-50 dark:bg-amber-950/20"
+                      : "border-border hover:border-amber-300 bg-card"
+                  }`}
+                >
+                  <div className={`p-2 rounded-lg mt-0.5 ${mode === "demo" ? "bg-amber-100 dark:bg-amber-900/40" : "bg-muted"}`}>
+                    <Zap className={`w-4 h-4 ${mode === "demo" ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`} />
+                  </div>
+                  <div>
+                    <p className={`font-semibold text-sm ${mode === "demo" ? "text-amber-700 dark:text-amber-400" : "text-foreground"}`}>
+                      Demo Mode
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Fast, offline summarization using intelligent text extraction. No API key needed.
+                    </p>
+                  </div>
+                </button>
+
+                <button
+                  onClick={() => setMode("real")}
+                  className={`flex items-start gap-3 p-4 rounded-xl border-2 text-left transition-all ${
+                    mode === "real"
+                      ? "border-green-400 bg-green-50 dark:bg-green-950/20"
+                      : "border-border hover:border-green-300 bg-card"
+                  }`}
+                >
+                  <div className={`p-2 rounded-lg mt-0.5 ${mode === "real" ? "bg-green-100 dark:bg-green-900/40" : "bg-muted"}`}>
+                    <Bot className={`w-4 h-4 ${mode === "real" ? "text-green-600 dark:text-green-400" : "text-muted-foreground"}`} />
+                  </div>
+                  <div>
+                    <p className={`font-semibold text-sm ${mode === "real" ? "text-green-700 dark:text-green-400" : "text-foreground"}`}>
+                      Real AI Mode
+                    </p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Uses GPT-4o mini for high-quality summaries. Requires a valid OpenAI API key.
+                    </p>
+                  </div>
+                </button>
+              </div>
+              {mode === "real" && (
+                <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-lg px-3 py-2">
+                  ⚠️ Real AI Mode requires an OpenAI API key with available credits. Switch to Demo Mode if you don't have one.
+                </p>
+              )}
+            </div>
+
+            <div className="grid sm:grid-cols-2 gap-6 pt-2 border-t border-border">
               <div className="space-y-2">
                 <label className="text-sm font-medium">Default Summary Style</label>
                 <select className="w-full bg-background border border-input rounded-lg px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-primary text-foreground">
@@ -134,10 +190,14 @@ export default function Settings() {
                 <ShieldCheck className="w-5 h-5" />
                 Powered by SummAI Engine v2.1
               </h3>
-              <p className="text-sm text-muted-foreground">Latest model updated 2 days ago.</p>
+              <p className="text-sm text-muted-foreground">
+                {mode === "demo" ? "Running in Demo Mode — offline extractive summarization." : "Running in Real AI Mode — GPT-4o mini."}
+              </p>
               <div className="flex flex-wrap gap-2 mt-4">
                 <span className="px-2.5 py-1 rounded-full bg-background text-xs font-medium border text-foreground">NLP Engine</span>
-                <span className="px-2.5 py-1 rounded-full bg-background text-xs font-medium border text-foreground">Transformer AI</span>
+                <span className="px-2.5 py-1 rounded-full bg-background text-xs font-medium border text-foreground">
+                  {mode === "demo" ? "Extractive AI" : "GPT-4o mini"}
+                </span>
                 <span className="px-2.5 py-1 rounded-full bg-background text-xs font-medium border text-foreground">Context Understanding</span>
               </div>
             </div>

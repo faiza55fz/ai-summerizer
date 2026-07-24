@@ -1,66 +1,117 @@
 import { Router, type IRouter } from "express";
-import OpenAI from "openai";
-import { logger } from "../lib/logger";
 
 const router: IRouter = Router();
 
-const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KE,
-});
+const STOP_WORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'but', 'in', 'on', 'at', 'to', 'for',
+  'of', 'with', 'by', 'from', 'as', 'is', 'was', 'are', 'were', 'be',
+  'been', 'being', 'have', 'has', 'had', 'do', 'does', 'did', 'will',
+  'would', 'could', 'should', 'may', 'might', 'can', 'this', 'that',
+  'these', 'those', 'it', 'its', 'they', 'them', 'their', 'we', 'our',
+  'you', 'your', 'he', 'she', 'his', 'her', 'who', 'which', 'what',
+  'when', 'where', 'how', 'not', 'no', 'so', 'if', 'then', 'than',
+  'also', 'more', 'very', 'just', 'some', 'such', 'about', 'after',
+  'before', 'between', 'into', 'through', 'during', 'while', 'since',
+]);
 
 interface ChatMessage {
   role: "user" | "assistant";
   content: string;
 }
 
-router.post("/chat", async (req, res) => {
-  try {
-    const { message, summaryText, originalText, history = [] } = req.body as {
-      message: string;
-      summaryText?: string;
-      originalText?: string;
-      history?: ChatMessage[];
-    };
+function splitSentences(text: string): string[] {
+  return text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.!?])\s+(?=[A-Z"'])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 15);
+}
 
-    if (!message?.trim()) {
-      res.status(400).json({ error: "Message is required" });
-      return;
-    }
+function findRelevant(sentences: string[], query: string, topN = 2): string[] {
+  const qWords = query.toLowerCase().split(/\W+/).filter((w) => w.length > 3 && !STOP_WORDS.has(w));
+  if (qWords.length === 0) return sentences.slice(0, topN);
+  return sentences
+    .map((s) => ({ s, score: qWords.filter((w) => s.toLowerCase().includes(w)).length }))
+    .filter((x) => x.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .slice(0, topN)
+    .map((x) => x.s);
+}
 
-    const contextParts: string[] = [];
-    if (originalText?.trim()) {
-      contextParts.push(`ORIGINAL TEXT:\n${originalText.trim()}`);
-    }
-    if (summaryText?.trim()) {
-      contextParts.push(`AI SUMMARY:\n${summaryText.trim()}`);
-    }
+function demoChat(message: string, originalText: string, summaryText: string): string {
+  const msg = message.toLowerCase().trim();
+  const corpus = originalText || summaryText || '';
 
-    const systemPrompt = contextParts.length > 0
-      ? `You are a helpful AI assistant embedded inside SummAI, a document summarization tool. The user has summarized a document and wants to ask questions about it.
-
-${contextParts.join("\n\n")}
-
-Answer questions based on the content above. Be concise (2-4 sentences) and directly helpful. If asked for examples, extract them from the text. If asked to explain a point, clarify it in simple language.`
-      : `You are a helpful AI assistant inside SummAI, a document summarization tool. Answer the user's questions helpfully and concisely.`;
-
-    const messages: OpenAI.Chat.ChatCompletionMessageParam[] = [
-      { role: "system", content: systemPrompt },
-      ...history.map((h) => ({ role: h.role, content: h.content } as OpenAI.Chat.ChatCompletionMessageParam)),
-      { role: "user", content: message },
-    ];
-
-    const completion = await openai.chat.completions.create({
-      model: "gpt-4o-mini",
-      messages,
-      max_tokens: 350,
-    });
-
-    const reply = completion.choices[0]?.message?.content ?? "Sorry, I couldn't generate a response. Please try again.";
-    res.json({ reply });
-  } catch (err) {
-    req.log.error({ err }, "Chat completion failed");
-    res.status(500).json({ error: "Failed to generate response" });
+  if (!corpus.trim()) {
+    return "I don't have any text context to work with. Please summarize some text first!";
   }
+
+  const sentences = splitSentences(corpus);
+
+  if (/key point|main point|main idea|important|highlight|takeaway|core concept/i.test(msg)) {
+    const top = sentences.slice(0, Math.min(4, sentences.length));
+    return `Here are the key points from the text:\n\n${top.map((s, i) => `${i + 1}. ${s}`).join('\n')}`;
+  }
+
+  if (/summar|brief|short version|tldr|overview|gist|recap/i.test(msg)) {
+    return summaryText ? `Here's the summary:\n\n${summaryText}` : `The text covers: ${sentences.slice(0, 2).join(' ')}`;
+  }
+
+  if (/example|instance|illustrat|such as|show me|case study/i.test(msg)) {
+    const examples = sentences.filter((s) =>
+      /for example|for instance|such as|including|e\.g\.|namely|like,/i.test(s),
+    );
+    if (examples.length > 0) return `Here's an example from the text:\n\n"${examples[0]}"`;
+    const relevant = findRelevant(sentences, msg);
+    return relevant.length > 0 ? `The text mentions:\n\n"${relevant[0]}"` : "The text doesn't contain explicit examples on this topic.";
+  }
+
+  if (/what is this about|topic|subject|discuss|what is it about/i.test(msg)) {
+    return summaryText ? `This text is about:\n\n${summaryText}` : `The text covers:\n\n${sentences.slice(0, 2).join(' ')}`;
+  }
+
+  if (/how many|how much|number|count|statistic|percent|\d+/i.test(msg)) {
+    const numSentences = sentences.filter((s) => /\d+/.test(s));
+    return numSentences.length > 0
+      ? `According to the text:\n\n"${numSentences[0]}"`
+      : "The text doesn't appear to contain specific numbers on this topic.";
+  }
+
+  if (/conclusion|result|outcome|finding|therefore|in summary|in conclusion/i.test(msg)) {
+    const last = sentences[sentences.length - 1];
+    return last ? `The text concludes:\n\n"${last}"` : `Based on the summary:\n\n${summaryText}`;
+  }
+
+  const relevant = findRelevant(sentences, msg, 2);
+  if (relevant.length > 0) {
+    return relevant.length === 1
+      ? `Based on the text:\n\n"${relevant[0]}"`
+      : `Based on the text:\n\n"${relevant[0]}"\n\nAdditionally: "${relevant[1]}"`;
+  }
+
+  return summaryText
+    ? `Based on the summary: ${summaryText}\n\nFeel free to ask about specific topics, key points, or examples!`
+    : "Try asking about the main topic, key points, examples, or specific terms from your text!";
+}
+
+router.post("/chat", (req, res) => {
+  const { message, summaryText = "", originalText = "" } = req.body as {
+    message: string;
+    summaryText?: string;
+    originalText?: string;
+    history?: ChatMessage[];
+  };
+
+  if (!message?.trim()) {
+    res.status(400).json({ error: "Message is required" });
+    return;
+  }
+
+  setTimeout(() => {
+    const reply = demoChat(message, originalText, summaryText);
+    res.json({ reply });
+  }, 400);
 });
 
 export default router;

@@ -1,8 +1,11 @@
 import { useState, useCallback, useRef } from "react";
+import { demoSummarize } from "@/lib/demoSummarizer";
 
 export type SummaryState = "idle" | "processing" | "result";
 
-export function useSummarizer() {
+const STEP_THRESHOLDS = [20, 45, 70];
+
+export function useSummarizer(mode: "demo" | "real" = "demo") {
   const [state, setState] = useState<SummaryState>("idle");
   const [progress, setProgress] = useState(0);
   const [currentStep, setCurrentStep] = useState(0);
@@ -27,44 +30,51 @@ export function useSummarizer() {
     setSummaryText("");
     setError(null);
 
-    // Animate progress up to 85% while waiting for the API
+    // Animate progress bar
     let currentProgress = 0;
+    const targetProgress = mode === "demo" ? 95 : 85;
     intervalRef.current = setInterval(() => {
-      currentProgress += 2;
-      const capped = Math.min(currentProgress, 85);
+      currentProgress += mode === "demo" ? 4 : 2;
+      const capped = Math.min(currentProgress, targetProgress);
       setProgress(capped);
-      if (capped >= 20) setCurrentStep(1);
-      if (capped >= 45) setCurrentStep(2);
-      if (capped >= 70) setCurrentStep(3);
-    }, 100);
+      if (capped >= STEP_THRESHOLDS[0]) setCurrentStep(1);
+      if (capped >= STEP_THRESHOLDS[1]) setCurrentStep(2);
+      if (capped >= STEP_THRESHOLDS[2]) setCurrentStep(3);
+    }, 80);
 
     try {
-      const response = await fetch("/api/summarize", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text }),
-      });
+      let summary: string;
 
-      if (!response.ok) {
-        const data = await response.json().catch(() => ({}));
-        throw new Error(data.error ?? `Server error ${response.status}`);
+      if (mode === "demo") {
+        // Run entirely in the browser — no API call
+        await new Promise(r => setTimeout(r, 1200)); // realistic feel
+        summary = demoSummarize(text);
+      } else {
+        // Real AI mode: call backend (requires valid OpenAI key)
+        const response = await fetch("/api/summarize", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text }),
+        });
+        if (!response.ok) {
+          const data = await response.json().catch(() => ({})) as { error?: string };
+          throw new Error(data.error ?? `Server error ${response.status}`);
+        }
+        const data = await response.json() as { summary: string };
+        summary = data.summary;
       }
 
-      const data = await response.json();
-
-      // Finish the animation to 100%
       clearInterval(intervalRef.current!);
       setProgress(100);
       setCurrentStep(4);
-      setSummaryText(data.summary);
-
-      setTimeout(() => setState("result"), 400);
+      setSummaryText(summary);
+      setTimeout(() => setState("result"), 350);
     } catch (err) {
       clearInterval(intervalRef.current!);
       setError(err instanceof Error ? err.message : "Something went wrong");
       setState("idle");
     }
-  }, []);
+  }, [mode]);
 
   const reset = useCallback(() => {
     if (intervalRef.current) clearInterval(intervalRef.current);
@@ -75,14 +85,5 @@ export function useSummarizer() {
     setError(null);
   }, []);
 
-  return {
-    state,
-    progress,
-    currentStep,
-    steps,
-    summarize,
-    reset,
-    summaryText,
-    error,
-  };
+  return { state, progress, currentStep, steps, summarize, reset, summaryText, error };
 }
